@@ -1,32 +1,30 @@
-package main
+package httpapi
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/alesya-v/paycontrol/internal/service"
 )
 
-type app struct {
-	db    *sql.DB
-	cfg   config
-	limit attemptLimiter
+type Handler struct {
+	service       *service.Service
+	secureCookies bool
+	limit         attemptLimiter
 }
 
-func newApp(db *sql.DB, cfg config) *app {
-	return &app{db: db, cfg: cfg, limit: attemptLimiter{counts: make(map[string]int)}}
+func New(svc *service.Service, secureCookies bool) *Handler {
+	return &Handler{service: svc, secureCookies: secureCookies, limit: attemptLimiter{counts: make(map[string]int)}}
 }
 
 // Маршруты REST API. Если нужен вход, перед обработчиком стоит a.private.
-func (a *app) routes() http.Handler {
+func (a *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.about)
 	mux.HandleFunc("GET /health", a.health)
@@ -69,14 +67,14 @@ func (a *app) routes() http.Handler {
 	})
 }
 
-func (a *app) about(w http.ResponseWriter, r *http.Request) {
+func (a *Handler) about(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"service": "PayControl API", "health": "/health"})
 }
 
-func (a *app) health(w http.ResponseWriter, r *http.Request) {
+func (a *Handler) health(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
-	if err := a.db.PingContext(ctx); err != nil {
+	if err := a.service.Ping(ctx); err != nil {
 		fail(w, http.StatusServiceUnavailable, "База данных недоступна")
 		return
 	}
@@ -108,23 +106,36 @@ func fail(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
-func serverError(w http.ResponseWriter, operation string, err error) {
-	// Пишем название операции и код ошибки. Значения полей запроса в лог не попадают.
-	log.Printf("%s: %s", operation, dbErrorCode(err))
-	fail(w, http.StatusInternalServerError, "Внутренняя ошибка сервера")
-}
-
-func dbErrorCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		return "SQLSTATE " + pgErr.Code
+// Обработчики передают ошибки сервисного слоя сюда, чтобы ответы имели одинаковый формат.
+func respond(w http.ResponseWriter, status int, data any, err error) {
+	if err != nil {
+		respondError(w, err)
+		return
 	}
-	return fmt.Sprintf("%T", err)
+	writeJSON(w, status, data)
 }
 
-func isUniqueError(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+func respondError(w http.ResponseWriter, err error) {
+	var problem *service.Error
+	if errors.As(err, &problem) {
+		switch problem.Kind {
+		case service.InvalidInput:
+			fail(w, http.StatusBadRequest, problem.Message)
+			return
+		case service.Unauthorized:
+			fail(w, http.StatusUnauthorized, problem.Message)
+			return
+		case service.NotFound:
+			fail(w, http.StatusNotFound, problem.Message)
+			return
+		case service.Conflict:
+			fail(w, http.StatusConflict, problem.Message)
+			return
+		}
+	}
+	// В журнал пишем только тип ошибки.
+	log.Printf("ошибка HTTP API: %T", err)
+	fail(w, http.StatusInternalServerError, "Внутренняя ошибка сервера")
 }
 
 func readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -136,7 +147,11 @@ func readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// Scan есть и у *sql.Row, и у *sql.Rows, поэтому для обоих подходит одна функция чтения полей.
-type scanner interface {
-	Scan(...any) error
+func readIncludeArchived(w http.ResponseWriter, r *http.Request) (bool, bool) {
+	value := r.URL.Query().Get("include_archived")
+	if value != "" && value != "true" && value != "false" {
+		fail(w, http.StatusBadRequest, "include_archived должен быть true или false")
+		return false, false
+	}
+	return value == "true", true
 }

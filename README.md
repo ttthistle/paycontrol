@@ -98,16 +98,19 @@ go run .
 
 ## Структура проекта
 
-| Файл | Назначение |
+Код разделён по тому, за что он отвечает. Запрос проходит через HTTP-обработчик, сервис и слой PostgreSQL.
+
+| Путь | Назначение |
 | --- | --- |
-| [main.go](main.go), [config.go](config.go) | Настройки, подключение к базе, создание таблиц и запуск сервера. |
-| [server.go](server.go) | Маршруты API и обработка JSON. |
-| [auth.go](auth.go) | Регистрация, вход, выход и проверка сессии. |
-| [clients.go](clients.go) | Работа с клиентами и архивом. |
-| [obligations.go](obligations.go) | Обязательства, остатки, статусы, фильтры и сводка. |
-| [payments.go](payments.go) | История оплат, проверка остатка и запись поступлений. |
-| [reminders.go](reminders.go), [mail.go](mail.go) | Планировщик, журнал напоминаний и отправка почты. |
-| [migrations/001_init.sql](migrations/001_init.sql) | Таблицы и связи в базе данных. |
+| [main.go](main.go) | Подключает слои друг к другу и запускает сервер. |
+| [internal/httpapi](internal/httpapi) | Маршруты, чтение запросов и ответы API. |
+| [internal/service](internal/service) | Правила работы с аккаунтами, клиентами, оплатами и напоминаниями. |
+| [internal/postgres](internal/postgres) | SQL-запросы и транзакции. |
+| [internal/model](internal/model) | Структуры данных, которыми обмениваются слои. |
+| [internal/config](internal/config) | Чтение настроек из переменных окружения. |
+| [internal/mailer](internal/mailer) | Отправка писем через SMTP. |
+| [internal/integration](internal/integration) | Тесты API и фоновых задач с PostgreSQL. |
+| [migrations](migrations) | Таблицы и связи в базе, а также запуск миграций. |
 
 [Архитектура и схема БД](ARCHITECTURE.md) · [Контракт OpenAPI](openapi.yaml)
 
@@ -146,7 +149,7 @@ go vet ./...
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start-demo.ps1 -Test
 ```
 
-Первые две команды работают без БД. Последняя проверяет API на PostgreSQL в отдельной временной схеме. В тесте есть проверка изоляции аккаунтов, частичной оплаты, смены статусов, сводки, повторного запроса, двух одновременных оплат и журнала напоминаний. Для другой БД можно задать `PAYCONTROL_TEST_DATABASE_URL` и выполнить `go test -count=1 -v ./...`.
+Первые две команды работают без БД. Последняя запускает интеграционные тесты на PostgreSQL в отдельной временной схеме. Проверяются изоляция аккаунтов, частичная оплата, смена статусов, сводка, повторный запрос, две одновременные оплаты и журнал напоминаний. Для другой БД можно задать `PAYCONTROL_TEST_DATABASE_URL` и выполнить `go test -count=1 -v ./...`.
 
 ## Копия базы в Docker
 

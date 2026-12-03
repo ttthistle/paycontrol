@@ -1,7 +1,9 @@
 **
 !go.mod
 !go.sum
-!*.go
+!main.go
+!internal/
+!internal/**
 !migrations/
-!migrations/*.sql
-*_test.go
+!migrations/**
+**/*_test.go

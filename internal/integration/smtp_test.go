@@ -1,36 +1,16 @@
-package main
+package integration
 
 import (
 	"context"
-	"encoding/base64"
 	"io"
 	"net"
-	"net/mail"
-	"strings"
 	"testing"
 	"time"
-)
 
-func TestReminderEmail(t *testing.T) {
-	a := app{cfg: config{smtpFrom: "paycontrol@example.test"}}
-	message := a.reminderEmail(reminderMessage{
-		title: "Дизайн\r\nлендинга", email: "demo@example.test", balance: 15005,
-		typeName: "overdue", dueDate: time.Date(2027, 2, 10, 0, 0, 0, 0, time.UTC),
-	})
-	parsed, err := mail.ReadMessage(strings.NewReader(message))
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, parsed.Body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if parsed.Header.Get("To") != "<demo@example.test>" ||
-		!strings.Contains(string(body), "Дизайн  лендинга") ||
-		!strings.Contains(string(body), "150.05 ₽") {
-		t.Fatalf("неверное письмо: %s", body)
-	}
-}
+	"github.com/alesya-v/paycontrol/internal/mailer"
+	"github.com/alesya-v/paycontrol/internal/postgres"
+	"github.com/alesya-v/paycontrol/internal/service"
+)
 
 // Тестовый сервер на localhost имитирует отказ. Он не принимает и не доставляет письма.
 func TestSMTPRetryWithPostgres(t *testing.T) {
@@ -51,7 +31,8 @@ func TestSMTPRetryWithPostgres(t *testing.T) {
 			conn.Close()
 		}
 	}()
-	a := newApp(db, config{location: time.UTC, mailMode: "smtp", smtpHost: "localhost", smtpAddress: listener.Addr().String()})
+	sender := mailer.SMTP{Host: "localhost", Address: listener.Addr().String()}
+	worker := service.NewReminderWorker(postgres.New(db), time.UTC, time.Minute, "smtp", sender)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 	_, err = db.ExecContext(ctx, `WITH demo_user AS (
@@ -60,12 +41,12 @@ func TestSMTPRetryWithPostgres(t *testing.T) {
 		INSERT INTO clients (user_id, name) SELECT id, 'Demo' FROM demo_user RETURNING id, user_id
 	)
 	INSERT INTO obligations (user_id, client_id, title, amount_minor, due_date)
-	SELECT user_id, id, 'Demo', 1000, $1::text::date - 1 FROM demo_client`, a.today())
+	SELECT user_id, id, 'Demo', 1000, $1::text::date - 1 FROM demo_client`, time.Now().UTC().Format(time.DateOnly))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i, wantStatus := range []string{"pending", "pending", "failed"} {
-		if err := a.processReminders(ctx); err != nil {
+		if err := worker.RunOnce(ctx); err != nil {
 			t.Fatal(err)
 		}
 		var status string
@@ -79,7 +60,7 @@ func TestSMTPRetryWithPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := a.processReminders(ctx); err != nil {
+	if err := worker.RunOnce(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var attempts int
