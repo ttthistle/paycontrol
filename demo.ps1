@@ -41,17 +41,17 @@ function Check-Obligation {
     }
 }
 
-# Даты берём относительно сегодняшнего дня в часовом поясе демонстрации.
+# Даты берём относительно текущего дня по Москве.
 try { $zone = [TimeZoneInfo]::FindSystemTimeZoneById('Russian Standard Time') }
 catch { $zone = [TimeZoneInfo]::FindSystemTimeZoneById('Europe/Moscow') }
 $today = [TimeZoneInfo]::ConvertTime([DateTimeOffset]::UtcNow, $zone).Date
 $health = Send-Api GET '/health'
 if ($health.status -ne 'ok') { throw 'API или база данных недоступны.' }
 
-# Новый вымышленный аккаунт позволяет повторять показ на той же базе.
+# Для каждого запуска создаём отдельный тестовый аккаунт.
 $suffix = [guid]::NewGuid().ToString('N').Substring(0, 12)
 $account = Send-Api POST '/api/auth/register' @{ email = "demo.$suffix@example.test"; password = [guid]::NewGuid().ToString('N') }
-Show-Result '1. Зарегистрировали демо-аккаунт' $account
+Show-Result '1. Создан тестовый аккаунт' $account
 
 $client = Send-Api POST '/api/clients' @{ name = 'Студия Север'; contacts = 'demo@example.test' }
 $item = Send-Api POST '/api/obligations' @{
@@ -69,7 +69,7 @@ $item = Send-Api GET $path
 Check-Obligation $item expected 2000000
 Show-Result '3. Получили 10 000 рублей. Осталось 20 000' $item
 
-# Для показа переносим срок на вчера, чтобы сразу увидеть работу правила просрочки.
+# Переносим срок на вчера, чтобы проверить расчёт просрочки.
 $item = Send-Api PATCH $path @{ due_date = $today.AddDays(-1).ToString('yyyy-MM-dd') }
 Check-Obligation $item overdue 2000000
 $dashboard = Send-Api GET '/api/dashboard'
