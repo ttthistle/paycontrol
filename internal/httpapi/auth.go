@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 type credentials struct {

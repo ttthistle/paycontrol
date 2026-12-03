@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
-	"github.com/alesya-v/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
 )
 
 const (

@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
-	"github.com/alesya-v/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
 )
 
 func (s *Service) ListReminders(ctx context.Context, userID int64) ([]model.Reminder, error) {

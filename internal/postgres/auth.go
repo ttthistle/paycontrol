@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 

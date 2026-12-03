@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 func (s *Service) ListClients(ctx context.Context, userID int64, includeArchived bool) ([]model.Client, error) {

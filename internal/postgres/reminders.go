@@ -3,7 +3,7 @@ package postgres
 import (
 	"context"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 func (s *Store) ListReminders(ctx context.Context, userID int64) ([]model.Reminder, error) {

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
-	"github.com/alesya-v/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
 )
 
 func (s *Service) ListPayments(ctx context.Context, userID, id int64) ([]model.Payment, error) {

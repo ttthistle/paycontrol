@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 const paymentFields = `id, obligation_id, amount_minor, paid_at`

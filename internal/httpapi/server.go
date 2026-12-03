@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/service"
+	"github.com/alesya-vorobyeva/paycontrol/internal/service"
 )
 
 type Handler struct {

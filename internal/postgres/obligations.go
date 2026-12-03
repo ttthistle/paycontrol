@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 // Сначала считаем поступления, затем остаток и статус. Список и панель используют один расчёт.

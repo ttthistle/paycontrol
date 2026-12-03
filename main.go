@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/config"
-	"github.com/alesya-v/paycontrol/internal/httpapi"
-	"github.com/alesya-v/paycontrol/internal/mailer"
-	"github.com/alesya-v/paycontrol/internal/postgres"
-	"github.com/alesya-v/paycontrol/internal/service"
-	"github.com/alesya-v/paycontrol/migrations"
+	"github.com/alesya-vorobyeva/paycontrol/internal/config"
+	"github.com/alesya-vorobyeva/paycontrol/internal/httpapi"
+	"github.com/alesya-vorobyeva/paycontrol/internal/mailer"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/service"
+	"github.com/alesya-vorobyeva/paycontrol/migrations"
 )
 
 func main() {

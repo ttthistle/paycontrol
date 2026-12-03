@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/httpapi"
-	"github.com/alesya-v/paycontrol/internal/model"
-	"github.com/alesya-v/paycontrol/internal/postgres"
-	"github.com/alesya-v/paycontrol/internal/service"
-	"github.com/alesya-v/paycontrol/migrations"
+	"github.com/alesya-vorobyeva/paycontrol/internal/httpapi"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/service"
+	"github.com/alesya-vorobyeva/paycontrol/migrations"
 )
 
 // Интеграционный тест поднимает настоящее HTTP API и применяет миграции к отдельной схеме.

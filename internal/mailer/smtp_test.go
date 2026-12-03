@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 func TestReminderEmail(t *testing.T) {

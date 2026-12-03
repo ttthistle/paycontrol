@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 type SMTP struct {

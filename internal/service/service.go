@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
 )
 
 type Service struct {

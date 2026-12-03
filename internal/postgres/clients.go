@@ -3,7 +3,7 @@ package postgres
 import (
 	"context"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 const clientFields = `id, name, contacts, archived_at`

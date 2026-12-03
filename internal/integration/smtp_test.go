@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alesya-v/paycontrol/internal/mailer"
-	"github.com/alesya-v/paycontrol/internal/postgres"
-	"github.com/alesya-v/paycontrol/internal/service"
+	"github.com/alesya-vorobyeva/paycontrol/internal/mailer"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
+	"github.com/alesya-vorobyeva/paycontrol/internal/service"
 )
 
 // Тестовый сервер на localhost имитирует отказ. Он не принимает и не доставляет письма.

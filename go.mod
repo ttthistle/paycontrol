@@ -1,4 +1,4 @@
-module github.com/alesya-v/paycontrol
+module github.com/alesya-vorobyeva/paycontrol
 
 go 1.26.0
 

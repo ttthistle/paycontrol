@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 func (a *Handler) listReminders(w http.ResponseWriter, r *http.Request, account model.User) {

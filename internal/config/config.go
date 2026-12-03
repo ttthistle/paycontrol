@@ -8,7 +8,7 @@ import (
 	"time"
 	_ "time/tzdata" // Добавляем данные часовых поясов, чтобы они были доступны и на Windows.
 
-	"github.com/alesya-v/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/model"
 )
 
 type Config struct {
