@@ -1,0 +1,455 @@
+openapi: 3.0.3
+info:
+  title: PayControl API
+  version: 0.1.0
+  description: Суммы передаются в целых копейках. Даты сроков учитывают часовой пояс приложения.
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - localSession: []
+  - secureSession: []
+paths:
+  /:
+    get:
+      operationId: getService
+      summary: Сведения об API
+      security: []
+      responses:
+        '200':
+          description: Информация о сервисе
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service: { type: string, example: PayControl API }
+                  health: { type: string, example: /health }
+  /health:
+    get:
+      operationId: getHealth
+      summary: Проверить подключение к БД
+      security: []
+      responses:
+        '200':
+          description: База доступна
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [ok] }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/auth/register:
+    post:
+      operationId: register
+      summary: Создать аккаунт и сессию
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '201': { $ref: '#/components/responses/NewSession' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Войти в аккаунт и получить сессию
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '200': { $ref: '#/components/responses/NewSession' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: Удалить текущую сессию
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Сессия закрыта. При наличии cookie сервер отправляет его удаление.
+        default: { $ref: '#/components/responses/Error' }
+  /api/me:
+    get:
+      operationId: getProfile
+      summary: Посмотреть свой аккаунт
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateProfile
+      summary: Включить или выключить напоминания
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reminders_enabled]
+              properties:
+                reminders_enabled: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/clients:
+    get:
+      operationId: listClients
+      summary: Получить своих клиентов
+      parameters:
+        - $ref: '#/components/parameters/IncludeArchived'
+      responses:
+        '200':
+          description: Список клиентов
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Client' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createClient
+      summary: Добавить клиента
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                contacts: { type: string, maxLength: 500 }
+      responses:
+        '201': { $ref: '#/components/responses/Client' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/clients/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getClient
+      summary: Получить карточку клиента
+      responses:
+        '200': { $ref: '#/components/responses/Client' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateClient
+      summary: Изменить или архивировать клиента
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+                contacts: { type: string, maxLength: 500 }
+                archived: { type: boolean, description: 'true архивирует клиента, false возвращает его в активные' }
+      responses:
+        '200': { $ref: '#/components/responses/Client' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/obligations:
+    get:
+      operationId: listObligations
+      summary: Получить обязательства с фильтрами
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/DueFrom'
+        - $ref: '#/components/parameters/DueTo'
+        - $ref: '#/components/parameters/IncludeArchived'
+      responses:
+        '200':
+          description: Список обязательств
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Obligation' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createObligation
+      summary: Создать обязательство для активного клиента
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ObligationInput'
+                - required: [client_id, title, amount_minor, due_date]
+            example:
+              client_id: 1
+              title: Дизайн лендинга
+              amount_minor: 3000000
+              due_date: '2027-02-10'
+      responses:
+        '201': { $ref: '#/components/responses/Obligation' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/obligations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getObligation
+      summary: Получить обязательство с остатком и статусом
+      responses:
+        '200': { $ref: '#/components/responses/Obligation' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateObligation
+      summary: Изменить активное обязательство
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObligationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Obligation' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: archiveObligation
+      summary: Архивировать обязательство и сохранить историю оплат
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Обязательство стало архивным или уже было в архиве }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/obligations/{id}/payments:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: listPayments
+      summary: Посмотреть историю поступлений
+      responses:
+        '200':
+          description: Поступления по обязательству
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Payment' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createPayment
+      summary: Записать поступление в пределах остатка
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          description: Стабильный ключ для безопасного повтора одной оплаты
+          schema: { type: string, pattern: '^[A-Za-z0-9._-]{1,100}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount_minor]
+              properties:
+                amount_minor: { $ref: '#/components/schemas/Amount' }
+                paid_at: { type: string, format: date-time, description: По умолчанию текущее время }
+            example: { amount_minor: 1000000 }
+      responses:
+        '200': { $ref: '#/components/responses/Payment' }
+        '201': { $ref: '#/components/responses/Payment' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/dashboard:
+    get:
+      operationId: getDashboard
+      summary: Получить сводку активных обязательств
+      parameters:
+        - $ref: '#/components/parameters/ClientId'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/DueFrom'
+        - $ref: '#/components/parameters/DueTo'
+      responses:
+        '200':
+          description: Ожидаемый остаток, просроченный остаток и сумма поступлений
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        default: { $ref: '#/components/responses/Error' }
+  /api/reminders:
+    get:
+      operationId: listReminders
+      summary: Получить последние 100 событий напоминаний
+      responses:
+        '200':
+          description: Журнал напоминаний аккаунта
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Reminder' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    localSession: { type: apiKey, in: cookie, name: paycontrol_session }
+    secureSession: { type: apiKey, in: cookie, name: __Host-paycontrol_session }
+  parameters:
+    Csrf:
+      name: X-CSRF-Protection
+      in: header
+      required: true
+      schema: { type: string, enum: ['1'] }
+    Id: { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    ClientId: { name: client_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+    Status: { name: status, in: query, schema: { $ref: '#/components/schemas/ObligationStatus' } }
+    DueFrom: { name: due_from, in: query, schema: { type: string, format: date }, description: Нижняя граница включительно }
+    DueTo: { name: due_to, in: query, schema: { type: string, format: date }, description: Верхняя граница включительно }
+    IncludeArchived: { name: include_archived, in: query, schema: { type: boolean, default: false } }
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [email, password]
+            properties:
+              email: { type: string, format: email, maxLength: 254 }
+              password: { type: string, format: password, minLength: 8, description: Не больше 72 байт в UTF-8 }
+  responses:
+    Error:
+      description: Запрос отклонён или не обработан. Причина указана в поле error.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+    NewSession:
+      description: Аккаунт и cookie новой сессии
+      headers:
+        Set-Cookie:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/User' }
+    User:
+      description: Данные текущего аккаунта
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/User' }
+    Client:
+      description: Карточка клиента
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Client' }
+    Obligation:
+      description: Обязательство с рассчитанным остатком и статусом
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Obligation' }
+    Payment:
+      description: Новое или ранее сохранённое поступление
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Payment' }
+  schemas:
+    Id: { type: integer, format: int64, minimum: 1 }
+    Amount: { type: integer, format: int64, minimum: 1, maximum: 1000000000000 }
+    Currency: { type: string, enum: [RUB] }
+    ObligationStatus: { type: string, enum: [paid, expected, overdue] }
+    User:
+      type: object
+      required: [id, email, reminders_enabled]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        email: { type: string, format: email }
+        reminders_enabled: { type: boolean }
+    Client:
+      type: object
+      required: [id, name, contacts, archived_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        contacts: { type: string }
+        archived_at: { type: string, format: date-time, nullable: true }
+    ObligationInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        client_id: { $ref: '#/components/schemas/Id' }
+        title: { type: string, minLength: 1, maxLength: 160 }
+        amount_minor: { $ref: '#/components/schemas/Amount' }
+        due_date: { type: string, format: date }
+        currency: { $ref: '#/components/schemas/Currency' }
+    Obligation:
+      type: object
+      required: [id, client_id, client_name, title, amount_minor, paid_minor, balance_minor, due_date, currency, status, archived_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        client_id: { $ref: '#/components/schemas/Id' }
+        client_name: { type: string }
+        title: { type: string }
+        amount_minor: { $ref: '#/components/schemas/Amount' }
+        paid_minor: { type: integer, format: int64, minimum: 0 }
+        balance_minor: { type: integer, format: int64, minimum: 0 }
+        due_date: { type: string, format: date }
+        currency: { $ref: '#/components/schemas/Currency' }
+        status: { $ref: '#/components/schemas/ObligationStatus' }
+        archived_at: { type: string, format: date-time, nullable: true }
+    Payment:
+      type: object
+      required: [id, obligation_id, amount_minor, paid_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        obligation_id: { $ref: '#/components/schemas/Id' }
+        amount_minor: { $ref: '#/components/schemas/Amount' }
+        paid_at: { type: string, format: date-time }
+    Dashboard:
+      type: object
+      required: [currency, expected_minor, overdue_minor, received_minor]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        expected_minor: { type: integer, format: int64, minimum: 0 }
+        overdue_minor: { type: integer, format: int64, minimum: 0 }
+        received_minor: { type: integer, format: int64, minimum: 0 }
+    Reminder:
+      type: object
+      required: [id, obligation_id, type, scheduled_at, status, attempts, delivery_mode, sent_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        obligation_id: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [before_due, overdue] }
+        scheduled_at: { type: string, format: date-time }
+        status: { type: string, enum: [pending, sending, sent, failed, uncertain, skipped] }
+        attempts: { type: integer, minimum: 0 }
+        delivery_mode: { type: string, nullable: true, enum: [log, smtp, null] }
+        sent_at: { type: string, format: date-time, nullable: true }

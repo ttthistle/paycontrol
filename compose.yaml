@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_DB: paycontrol
+      POSTGRES_USER: paycontrol
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paycontrol -d paycontrol"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://paycontrol:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/paycontrol?sslmode=disable
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Moscow}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      MAIL_MODE: ${MAIL_MODE:-log}
+      REMINDER_INTERVAL: ${REMINDER_INTERVAL:-1m}
+      SMTP_ADDR: ${SMTP_ADDR:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  postgres_data:
