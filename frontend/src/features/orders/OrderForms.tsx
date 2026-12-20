@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, Pencil, Plus, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronDown, Pencil, Plus, Trash2, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { RowActions } from '../../components/RowActions'
@@ -77,7 +77,8 @@ export function OrderDetails({ order, example, saved, edit }: {
   const [paymentVisible, showPayment] = useState(false)
   const [paymentToEdit, setPaymentToEdit] = useState<Payment | null>(null)
   const submission = useRef<{ amount: number; key: string } | null>(null)
-  const { busy, error, run } = useAction()
+  const paymentAction = useAction()
+  const { busy, error, run, clearError } = paymentAction
   const canEditPayments = !example && !order.archived_at
 
   useEffect(() => {
@@ -116,7 +117,8 @@ export function OrderDetails({ order, example, saved, edit }: {
     <p className="detail-date"><CalendarDays size={16} /> Срок оплаты {dateLabel(order.due_date)}</p>
     {order.notes && <section className="detail-notes"><h3>Примечания</h3><p>{order.notes}</p></section>}
     {!example && !order.archived_at && <div className="form-actions detail-actions">
-      {order.balance_minor > 0 && !paymentVisible && <button className="button primary" type="button" onClick={() => {
+      {order.balance_minor > 0 && !paymentVisible && <button className="button primary" type="button" disabled={busy} onClick={() => {
+        clearError()
         setPaymentToEdit(null)
         showPayment(true)
       }}><Plus size={18} /> Добавить оплату</button>}
@@ -131,30 +133,39 @@ export function OrderDetails({ order, example, saved, edit }: {
       {loading && <p className="muted">Загружаем оплаты…</p>}
       <FormError message={loadError} />
       {!loading && !loadError && (payments.length ? <ul>{payments.map(payment => {
+        const selected = paymentToEdit?.id === payment.id
+
         function editPayment() {
+          if (busy || selected) return
+          clearError()
           showPayment(false)
           setPaymentToEdit(payment)
         }
 
-        return <li key={payment.id} className={canEditPayments ? 'clickable-row' : undefined}
+        return <li key={payment.id} className={selected ? 'clickable-row payment-selected' : canEditPayments ? 'clickable-row' : undefined}
           onClick={canEditPayments ? event => openFromRow(event, editPayment) : undefined}>
           <Wallet size={16} /><span>{dateLabel(payment.paid_at)}</span><strong>{money(payment.amount_minor)}</strong>
-          {canEditPayments && <button className="icon-button" type="button" title="Изменить оплату"
+          {canEditPayments && <button className="icon-button" type="button" title="Изменить оплату" disabled={busy} aria-current={selected || undefined}
             aria-label={`Изменить оплату на ${money(payment.amount_minor)} от ${dateLabel(payment.paid_at)}`} onClick={editPayment}><Pencil size={16} /></button>}
         </li>
       })}</ul> : <p className="muted">Поступлений пока нет.</p>)}
-      {paymentToEdit && <PaymentEditForm key={paymentToEdit.id} payment={paymentToEdit}
-        close={() => setPaymentToEdit(null)} saved={() => saved('Оплата обновлена', order.id)} />}
+      {paymentToEdit && <PaymentEditForm key={paymentToEdit.id} payment={paymentToEdit} action={paymentAction}
+        close={() => setPaymentToEdit(null)} saved={message => saved(message, order.id)} />}
     </section>
   </div>
 }
 
-function PaymentEditForm({ payment, close, saved }: { payment: Payment; close: () => void; saved: () => Promise<void> }) {
-  const { busy, error, run } = useAction()
+function PaymentEditForm({ payment, action, close, saved }: {
+  payment: Payment; action: ReturnType<typeof useAction>; close: () => void; saved: (message: string) => Promise<void>
+}) {
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const { busy, error, run, clearError } = action
   const currentDate = localDateInput(new Date(payment.paid_at))
+  const path = `/obligations/${payment.obligation_id}/payments/${payment.id}`
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (confirmDelete) return
     const form = new FormData(event.currentTarget)
     void run(async () => {
       const date = String(form.get('date'))
@@ -167,20 +178,42 @@ function PaymentEditForm({ payment, close, saved }: { payment: Payment; close: (
       const changes: { amount_minor?: number; paid_at?: string } = {}
       if (amount !== payment.amount_minor) changes.amount_minor = amount
       if (date !== currentDate) changes.paid_at = new Date(`${date}T12:00:00`).toISOString()
-      await api<Payment>(`/obligations/${payment.obligation_id}/payments/${payment.id}`, 'PATCH', changes)
-      await saved()
+      await api<Payment>(path, 'PATCH', changes)
+      await saved('Оплата обновлена')
     })
+  }
+
+  function removePayment() {
+    if (!confirmDelete) {
+      clearError()
+      setConfirmDelete(true)
+      return
+    }
+    void run(async () => {
+      await api<void>(path, 'DELETE')
+      await saved('Запись об оплате удалена')
+    })
+  }
+
+  function cancel() {
+    clearError()
+    if (confirmDelete) setConfirmDelete(false)
+    else close()
   }
 
   return <form className="form payment-form" onSubmit={submit} aria-label="Редактирование оплаты">
     <div className="form-grid">
-      <label>Сумма оплаты, ₽<input name="amount" inputMode="decimal" defaultValue={String(payment.amount_minor / 100)} required /></label>
-      <label>Дата оплаты<input name="date" type="date" defaultValue={currentDate} max="9999-12-31" required /></label>
+      <label>Сумма оплаты, ₽<input name="amount" inputMode="decimal" defaultValue={String(payment.amount_minor / 100)} disabled={busy || confirmDelete} required /></label>
+      <label>Дата оплаты<input name="date" type="date" defaultValue={currentDate} max="9999-12-31" disabled={busy || confirmDelete} required /></label>
     </div>
     <FormError message={error} />
-    <div className="form-actions">
-      <button className="button secondary" type="button" disabled={busy} onClick={close}>Отмена</button>
-      <button className="button primary" disabled={busy}>{busy ? 'Сохранение…' : 'Сохранить изменения'}</button>
+    {confirmDelete && <p className="payment-delete-confirmation" role="status">Удалить оплату на {money(payment.amount_minor)} от {dateLabel(payment.paid_at)}?</p>}
+    <div className="form-actions payment-edit-actions">
+      <button className="button warning" type="button" disabled={busy} onClick={removePayment}>
+        <Trash2 size={16} aria-hidden="true" /> {confirmDelete ? (busy ? 'Удаление…' : 'Подтвердить удаление') : 'Удалить запись'}
+      </button>
+      <button className="button secondary" type="button" disabled={busy} onClick={cancel}>Отмена</button>
+      {!confirmDelete && <button className="button primary" disabled={busy}>{busy ? 'Сохранение…' : 'Сохранить изменения'}</button>}
     </div>
   </form>
 }

@@ -55,6 +55,7 @@ svg { flex-shrink: 0; }
 .button.secondary { color: #32473c; border-color: #dce5d8; background: #fcfdf9; }
 .button.secondary:hover:not(:disabled) { background: #f0f4eb; border-color: #cbd9c5; }
 .button.warning { color: #8d342b; background: #f8e9e4; border-color: #efd5cb; }
+.button.warning:hover:not(:disabled) { background: #f4ded6; }
 .button.sign-in { min-height: 36px; padding: 6px 12px; text-decoration: none; }
 .icon-button { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border: 0; border-radius: 8px; color: #52635a; background: transparent; }
 .icon-button:hover { background: #e9f0e5; color: var(--primary); }
@@ -193,9 +194,13 @@ dialog::backdrop { background: #172a2372; backdrop-filter: blur(2px); }
 .payment-form, .payment-history { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
 .payment-history h3 { margin-bottom: 7px; font-size: 1rem; }
 .payment-history p { font-size: .875rem; }
-.payment-history li { display: flex; align-items: center; gap: 8px; min-height: 37px; font-size: .875rem; }
+.payment-history li { display: flex; align-items: center; gap: 8px; min-height: 37px; padding-inline: 8px; border-radius: 8px; font-size: .875rem; }
 .payment-history .clickable-row:hover { background: #f4f7ef; }
+.payment-history .payment-selected,
+.payment-history .payment-selected:hover { color: var(--primary); background: var(--green-soft); box-shadow: inset 3px 0 #387957; }
 .payment-history li strong { margin-left: auto; }
+.payment-edit-actions > .warning { margin-right: auto; }
+.payment-delete-confirmation { color: #8d342b; }
 .toast { z-index: 20; position: fixed; right: 25px; bottom: 20px; display: flex; align-items: center; gap: 9px; background: #235541; color: white; border-radius: 9px; box-shadow: 0 5px 18px #173a3740; padding: 11px 15px; font-size: .9rem; font-weight: 750; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 

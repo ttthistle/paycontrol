@@ -48,3 +48,19 @@ func (a *Handler) updatePayment(w http.ResponseWriter, r *http.Request, account 
 	item, err := a.service.UpdatePayment(r.Context(), account.ID, id, paymentID, input)
 	respond(w, http.StatusOK, item, err)
 }
+
+func (a *Handler) deletePayment(w http.ResponseWriter, r *http.Request, account model.User) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+	paymentID, ok := readPathID(w, r, "payment_id")
+	if !ok {
+		return
+	}
+	if err := a.service.DeletePayment(r.Context(), account.ID, id, paymentID); err != nil {
+		respondError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

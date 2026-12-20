@@ -9,6 +9,8 @@ import (
 	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
 )
 
+const paymentMissing = "Оплата не найдена"
+
 func (s *Service) ListPayments(ctx context.Context, userID, id int64) ([]model.Payment, error) {
 	items, err := s.store.ListPayments(ctx, userID, id)
 	return items, missing(err, obligationMissing)
@@ -88,7 +90,7 @@ func (s *Service) UpdatePayment(ctx context.Context, userID, id, paymentID int64
 		}
 		item, err = tx.GetPayment(ctx, id, paymentID)
 		if err != nil {
-			return missing(err, "Оплата не найдена")
+			return missing(err, paymentMissing)
 		}
 		if input.AmountMinor != nil {
 			otherPayments := current.PaidMinor - item.AmountMinor
@@ -104,6 +106,20 @@ func (s *Service) UpdatePayment(ctx context.Context, userID, id, paymentID int64
 		return err
 	})
 	return item, err
+}
+
+func (s *Service) DeletePayment(ctx context.Context, userID, id, paymentID int64) error {
+	return s.store.WithTx(ctx, func(tx *postgres.Store) error {
+		// Блокировка заказа не даёт одновременно менять его архив и оплаты.
+		current, err := tx.LockObligation(ctx, userID, id)
+		if err != nil {
+			return missing(err, obligationMissing)
+		}
+		if current.Archived {
+			return &Error{Kind: Conflict, Message: obligationArchived}
+		}
+		return missing(tx.DeletePayment(ctx, id, paymentID), paymentMissing)
+	})
 }
 
 func validPaymentDate(paidAt time.Time) bool {

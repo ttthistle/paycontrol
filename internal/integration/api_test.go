@@ -133,7 +133,8 @@ func TestAPIWithPostgres(t *testing.T) {
 	if profile.DisplayName != "Тестовый профиль" || !profile.RemindersEnabled {
 		t.Fatalf("настройки профиля сохранились некорректно: %+v", profile)
 	}
-	owner.expect(t, 201, "POST", "/api/obligations", invoiceJSON(c.ID, 500, tomorrow), nil)
+	var upcoming model.Obligation
+	owner.decode(t, &upcoming, 201, "POST", "/api/obligations", invoiceJSON(c.ID, 500, tomorrow), nil)
 	for i := 0; i < 2; i++ {
 		if err := worker.RunOnce(t.Context()); err != nil {
 			t.Fatal("обработка напоминаний:", err)
@@ -217,6 +218,7 @@ func TestAPIWithPostgres(t *testing.T) {
 	owner.expect(t, 404, "POST", "/api/obligations", invoiceJSON(c.ID, 1, date), nil)
 	owner.expect(t, 204, "DELETE", path, "", nil)
 	owner.expect(t, 409, "PATCH", editedPaymentPath, `{"amount_minor":900}`, nil)
+	owner.expect(t, 409, "DELETE", editedPaymentPath, "", nil)
 	owner.expect(t, 409, "PATCH", path, `{"title":"Archived"}`, nil)
 	owner.expect(t, 200, "GET", paymentsPath, "", nil)
 	var archived []model.Obligation
@@ -235,6 +237,22 @@ func TestAPIWithPostgres(t *testing.T) {
 	owner.decode(t, &payments, 200, "GET", paymentsPath, "", nil)
 	if len(payments) != 2 {
 		t.Fatalf("история оплат после восстановления изменилась: %+v", payments)
+	}
+	// Удаляется только выбранная запись из своего заказа. Остаток и сводка обновляются.
+	other.expect(t, 404, "DELETE", editedPaymentPath, "", nil)
+	wrongOrderPaymentPath := fmt.Sprintf("/api/obligations/%d/payments/%d", upcoming.ID, first.ID)
+	owner.expect(t, 404, "DELETE", wrongOrderPaymentPath, "", nil)
+	owner.expect(t, 204, "DELETE", editedPaymentPath, "", nil)
+	owner.expect(t, 404, "DELETE", editedPaymentPath, "", nil)
+	owner.decode(t, &payments, 200, "GET", paymentsPath, "", nil)
+	if len(payments) != 1 || payments[0].ID == first.ID || payments[0].AmountMinor != 2000 {
+		t.Fatalf("удалилась не та оплата: %+v", payments)
+	}
+	owner.decode(t, &o, 200, "GET", path, "", nil)
+	checkState(t, o, "overdue", 1000)
+	owner.decode(t, &panel, 200, "GET", "/api/dashboard", "", nil)
+	if panel.ReceivedMinor != 2000 || panel.OverdueMinor != 1000 || panel.ExpectedMinor != 500 {
+		t.Fatalf("сводка после удаления оплаты: %+v", panel)
 	}
 	permanentPath := path + "/permanent"
 	other.expect(t, 404, "DELETE", permanentPath, "", nil)

@@ -48,6 +48,7 @@ func (a *Handler) Routes() http.Handler {
 	mux.HandleFunc("GET /api/obligations/{id}/payments", a.private(a.listPayments))
 	mux.HandleFunc("POST /api/obligations/{id}/payments", a.private(a.createPayment))
 	mux.HandleFunc("PATCH /api/obligations/{id}/payments/{payment_id}", a.private(a.updatePayment))
+	mux.HandleFunc("DELETE /api/obligations/{id}/payments/{payment_id}", a.private(a.deletePayment))
 	mux.HandleFunc("GET /api/dashboard", a.private(a.dashboard))
 	mux.HandleFunc("GET /api/reminders", a.private(a.listReminders))
 

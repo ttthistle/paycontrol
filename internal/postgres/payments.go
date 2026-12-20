@@ -58,3 +58,9 @@ func (s *Store) UpdatePayment(ctx context.Context, item model.Payment) (model.Pa
 	return scanPayment(s.queries.QueryRowContext(ctx, `UPDATE payments SET amount_minor = $3, paid_at = $4
 		WHERE obligation_id = $1 AND id = $2 RETURNING `+paymentFields, item.ObligationID, item.ID, item.AmountMinor, item.PaidAt))
 }
+
+func (s *Store) DeletePayment(ctx context.Context, obligationID, paymentID int64) error {
+	var deletedID int64
+	return s.queries.QueryRowContext(ctx, `DELETE FROM payments
+		WHERE obligation_id = $1 AND id = $2 RETURNING id`, obligationID, paymentID).Scan(&deletedID)
+}
