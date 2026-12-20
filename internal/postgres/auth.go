@@ -22,8 +22,8 @@ func (s *Store) InsertUser(ctx context.Context, email, passwordHash string) (mod
 func (s *Store) UserByEmail(ctx context.Context, email string) (model.User, string, error) {
 	var account model.User
 	var passwordHash string
-	err := s.queries.QueryRowContext(ctx, `SELECT id, email, reminders_enabled, password_hash FROM users WHERE email = $1`, email).
-		Scan(&account.ID, &account.Email, &account.RemindersEnabled, &passwordHash)
+	err := s.queries.QueryRowContext(ctx, `SELECT id, email, display_name, reminders_enabled, password_hash FROM users WHERE email = $1`, email).
+		Scan(&account.ID, &account.Email, &account.DisplayName, &account.RemindersEnabled, &passwordHash)
 	return account, passwordHash, err
 }
 
@@ -39,14 +39,17 @@ func (s *Store) DeleteSession(ctx context.Context, hash []byte) error {
 
 func (s *Store) UserBySession(ctx context.Context, hash []byte) (model.User, error) {
 	var account model.User
-	err := s.queries.QueryRowContext(ctx, `SELECT u.id, u.email, u.reminders_enabled FROM sessions s
+	err := s.queries.QueryRowContext(ctx, `SELECT u.id, u.email, u.display_name, u.reminders_enabled FROM sessions s
 		JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()`, hash).
-		Scan(&account.ID, &account.Email, &account.RemindersEnabled)
+		Scan(&account.ID, &account.Email, &account.DisplayName, &account.RemindersEnabled)
 	return account, err
 }
 
-func (s *Store) UpdateReminderSettings(ctx context.Context, userID int64, enabled bool) (bool, error) {
-	var saved bool
-	err := s.queries.QueryRowContext(ctx, `UPDATE users SET reminders_enabled = $1 WHERE id = $2 RETURNING reminders_enabled`, enabled, userID).Scan(&saved)
-	return saved, err
+func (s *Store) UpdateProfile(ctx context.Context, userID int64, displayName *string, enabled *bool) (model.User, error) {
+	var account model.User
+	err := s.queries.QueryRowContext(ctx, `UPDATE users SET
+		display_name = COALESCE($2, display_name), reminders_enabled = COALESCE($3, reminders_enabled)
+		WHERE id = $1 RETURNING id, email, display_name, reminders_enabled`, userID, displayName, enabled).
+		Scan(&account.ID, &account.Email, &account.DisplayName, &account.RemindersEnabled)
+	return account, err
 }

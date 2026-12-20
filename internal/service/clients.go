@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/alesya-vorobyeva/paycontrol/internal/model"
+	"github.com/alesya-vorobyeva/paycontrol/internal/postgres"
 )
 
 func (s *Service) ListClients(ctx context.Context, userID int64, includeArchived bool) ([]model.Client, error) {
@@ -32,11 +34,19 @@ func (s *Service) UpdateClient(ctx context.Context, userID, id int64, input mode
 	return item, missing(err, "Клиент не найден")
 }
 
+func (s *Service) DeleteClient(ctx context.Context, userID, id int64) error {
+	err := s.store.DeleteClient(ctx, userID, id)
+	if errors.Is(err, postgres.ErrClientHasOrders) {
+		return &Error{Kind: Conflict, Message: "У клиента есть заказы. Архив сохраняет их историю"}
+	}
+	return missing(err, "Клиент не найден")
+}
+
 func validateClient(input *model.ClientInput, creating bool) error {
 	if creating && (input.Name == nil || input.Archived != nil) {
-		return &Error{Kind: InvalidInput, Message: "При создании укажите name и при необходимости contacts"}
+		return &Error{Kind: InvalidInput, Message: "При создании укажите имя клиента"}
 	}
-	if input.Name == nil && input.Contacts == nil && input.Archived == nil {
+	if input.Name == nil && input.Contacts == nil && input.Phone == nil && input.Email == nil && input.Notes == nil && input.Archived == nil {
 		return &Error{Kind: InvalidInput, Message: "Укажите хотя бы одно поле"}
 	}
 	if input.Name != nil {
@@ -52,6 +62,31 @@ func validateClient(input *model.ClientInput, creating bool) error {
 			return &Error{Kind: InvalidInput, Message: "Укажите до 500 символов в поле contacts"}
 		}
 		input.Contacts = &contacts
+	}
+	if input.Phone != nil {
+		phone := strings.TrimSpace(*input.Phone)
+		if !validText(phone, 0, 50) {
+			return &Error{Kind: InvalidInput, Message: "Укажите номер телефона длиной до 50 символов"}
+		}
+		input.Phone = &phone
+	}
+	if input.Email != nil {
+		email := strings.TrimSpace(*input.Email)
+		if email != "" && !model.ValidEmail(email) {
+			return &Error{Kind: InvalidInput, Message: "Укажите действительный адрес электронной почты"}
+		}
+		input.Email = &email
+	}
+	return validateNotes(input.Notes)
+}
+
+func validateNotes(notes *string) error {
+	if notes == nil {
+		return nil
+	}
+	*notes = strings.TrimSpace(*notes)
+	if !validText(*notes, 0, 2000) {
+		return &Error{Kind: InvalidInput, Message: "Примечания должны содержать до 2000 символов"}
 	}
 	return nil
 }

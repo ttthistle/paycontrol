@@ -31,3 +31,20 @@ func (a *Handler) createPayment(w http.ResponseWriter, r *http.Request, account 
 	}
 	respond(w, status, item, err)
 }
+
+func (a *Handler) updatePayment(w http.ResponseWriter, r *http.Request, account model.User) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+	paymentID, ok := readPathID(w, r, "payment_id")
+	if !ok {
+		return
+	}
+	var input model.PaymentUpdate
+	if !readJSON(w, r, &input) {
+		return
+	}
+	item, err := a.service.UpdatePayment(r.Context(), account.ID, id, paymentID, input)
+	respond(w, http.StatusOK, item, err)
+}

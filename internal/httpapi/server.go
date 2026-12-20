@@ -37,13 +37,17 @@ func (a *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /api/clients", a.private(a.createClient))
 	mux.HandleFunc("GET /api/clients/{id}", a.private(a.getClient))
 	mux.HandleFunc("PATCH /api/clients/{id}", a.private(a.updateClient))
+	mux.HandleFunc("DELETE /api/clients/{id}", a.private(a.deleteClient))
 	mux.HandleFunc("GET /api/obligations", a.private(a.listObligations))
 	mux.HandleFunc("POST /api/obligations", a.private(a.createObligation))
 	mux.HandleFunc("GET /api/obligations/{id}", a.private(a.getObligation))
 	mux.HandleFunc("PATCH /api/obligations/{id}", a.private(a.updateObligation))
 	mux.HandleFunc("DELETE /api/obligations/{id}", a.private(a.archiveObligation))
+	mux.HandleFunc("POST /api/obligations/{id}/restore", a.private(a.restoreObligation))
+	mux.HandleFunc("DELETE /api/obligations/{id}/permanent", a.private(a.deleteObligation))
 	mux.HandleFunc("GET /api/obligations/{id}/payments", a.private(a.listPayments))
 	mux.HandleFunc("POST /api/obligations/{id}/payments", a.private(a.createPayment))
+	mux.HandleFunc("PATCH /api/obligations/{id}/payments/{payment_id}", a.private(a.updatePayment))
 	mux.HandleFunc("GET /api/dashboard", a.private(a.dashboard))
 	mux.HandleFunc("GET /api/reminders", a.private(a.listReminders))
 
@@ -139,7 +143,11 @@ func respondError(w http.ResponseWriter, err error) {
 }
 
 func readID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return readPathID(w, r, "id")
+}
+
+func readPathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || id < 1 {
 		fail(w, http.StatusBadRequest, "ID должен быть положительным целым числом")
 		return 0, false

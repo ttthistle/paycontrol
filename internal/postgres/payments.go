@@ -48,3 +48,13 @@ func (s *Store) InsertPayment(ctx context.Context, obligationID, amount int64, p
 	return scanPayment(s.queries.QueryRowContext(ctx, `INSERT INTO payments (obligation_id, amount_minor, paid_at, idempotency_key)
 		VALUES ($1, $2, $3, NULLIF($4, '')) RETURNING `+paymentFields, obligationID, amount, paidAt, key))
 }
+
+func (s *Store) GetPayment(ctx context.Context, obligationID, paymentID int64) (model.Payment, error) {
+	return scanPayment(s.queries.QueryRowContext(ctx, `SELECT `+paymentFields+` FROM payments
+		WHERE obligation_id = $1 AND id = $2`, obligationID, paymentID))
+}
+
+func (s *Store) UpdatePayment(ctx context.Context, item model.Payment) (model.Payment, error) {
+	return scanPayment(s.queries.QueryRowContext(ctx, `UPDATE payments SET amount_minor = $3, paid_at = $4
+		WHERE obligation_id = $1 AND id = $2 RETURNING `+paymentFields, item.ObligationID, item.ID, item.AmountMinor, item.PaidAt))
+}

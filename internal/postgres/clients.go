@@ -2,15 +2,19 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/alesya-vorobyeva/paycontrol/internal/model"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
-const clientFields = `id, name, contacts, archived_at`
+var ErrClientHasOrders = errors.New("у клиента есть заказы")
+
+const clientFields = `id, name, contacts, phone, email, notes, archived_at`
 
 func scanClient(row scanner) (model.Client, error) {
 	var item model.Client
-	err := row.Scan(&item.ID, &item.Name, &item.Contacts, &item.ArchivedAt)
+	err := row.Scan(&item.ID, &item.Name, &item.Contacts, &item.Phone, &item.Email, &item.Notes, &item.ArchivedAt)
 	return item, err
 }
 
@@ -38,20 +42,34 @@ func (s *Store) GetClient(ctx context.Context, userID, id int64) (model.Client, 
 }
 
 func (s *Store) InsertClient(ctx context.Context, userID int64, input model.ClientInput) (model.Client, error) {
-	return scanClient(s.queries.QueryRowContext(ctx, `INSERT INTO clients (user_id, name, contacts)
-		VALUES ($1, $2, COALESCE($3, '')) RETURNING `+clientFields, userID, input.Name, input.Contacts))
+	return scanClient(s.queries.QueryRowContext(ctx, `INSERT INTO clients (user_id, name, contacts, phone, email, notes)
+		VALUES ($1, $2, COALESCE($3, ''), COALESCE($4, ''), COALESCE($5, ''), COALESCE($6, '')) RETURNING `+clientFields,
+		userID, input.Name, input.Contacts, input.Phone, input.Email, input.Notes))
 }
 
 // Если поле не передали, запрос сохраняет старое значение.
 func (s *Store) UpdateClient(ctx context.Context, userID, id int64, input model.ClientInput) (model.Client, error) {
 	return scanClient(s.queries.QueryRowContext(ctx, `UPDATE clients SET
 		name = COALESCE($3, name), contacts = COALESCE($4, contacts),
+		phone = COALESCE($5, phone), email = COALESCE($6, email), notes = COALESCE($7, notes),
 		archived_at = CASE
-			WHEN $5::boolean THEN COALESCE(archived_at, now())
-			WHEN NOT $5::boolean THEN NULL
+			WHEN $8::boolean THEN COALESCE(archived_at, now())
+			WHEN NOT $8::boolean THEN NULL
 			ELSE archived_at END
 		WHERE user_id = $1 AND id = $2 RETURNING `+clientFields,
-		userID, id, input.Name, input.Contacts, input.Archived))
+		userID, id, input.Name, input.Contacts, input.Phone, input.Email, input.Notes, input.Archived))
+}
+
+// Внешний ключ защищает заказы и их оплаты даже при одновременных запросах.
+func (s *Store) DeleteClient(ctx context.Context, userID, id int64) error {
+	var deletedID int64
+	err := s.queries.QueryRowContext(ctx, `DELETE FROM clients
+		WHERE user_id = $1 AND id = $2 RETURNING id`, userID, id).Scan(&deletedID)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return ErrClientHasOrders
+	}
+	return err
 }
 
 // Пока добавляется обязательство, этого клиента нельзя одновременно архивировать.

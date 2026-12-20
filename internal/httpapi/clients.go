@@ -45,3 +45,15 @@ func (a *Handler) updateClient(w http.ResponseWriter, r *http.Request, account m
 	item, err := a.service.UpdateClient(r.Context(), account.ID, id, input)
 	respond(w, http.StatusOK, item, err)
 }
+
+func (a *Handler) deleteClient(w http.ResponseWriter, r *http.Request, account model.User) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+	if err := a.service.DeleteClient(r.Context(), account.ID, id); err != nil {
+		respondError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

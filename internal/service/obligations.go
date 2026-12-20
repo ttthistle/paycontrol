@@ -95,8 +95,12 @@ func (s *Service) UpdateObligation(ctx context.Context, userID, id int64, input 
 	return item, err
 }
 
-func (s *Service) ArchiveObligation(ctx context.Context, userID, id int64) error {
-	return missing(s.store.ArchiveObligation(ctx, userID, id), obligationMissing)
+func (s *Service) SetObligationArchived(ctx context.Context, userID, id int64, archived bool) error {
+	return missing(s.store.SetObligationArchived(ctx, userID, id, archived), obligationMissing)
+}
+
+func (s *Service) DeleteObligation(ctx context.Context, userID, id int64) error {
+	return missing(s.store.DeleteObligation(ctx, userID, id), obligationMissing)
 }
 
 func validDate(value string) bool {
@@ -108,7 +112,7 @@ func validateObligation(input *model.ObligationInput, creating bool) error {
 	if creating && (input.ClientID == nil || input.Title == nil || input.AmountMinor == nil || input.DueDate == nil) {
 		return &Error{Kind: InvalidInput, Message: "Укажите client_id, title, amount_minor и due_date"}
 	}
-	if input.ClientID == nil && input.Title == nil && input.AmountMinor == nil && input.DueDate == nil && input.Currency == nil {
+	if input.ClientID == nil && input.Title == nil && input.AmountMinor == nil && input.DueDate == nil && input.Currency == nil && input.Notes == nil {
 		return &Error{Kind: InvalidInput, Message: "Укажите хотя бы одно поле"}
 	}
 	if input.ClientID != nil && *input.ClientID < 1 {
@@ -130,7 +134,7 @@ func validateObligation(input *model.ObligationInput, creating bool) error {
 	if input.Currency != nil && *input.Currency != "RUB" {
 		return &Error{Kind: InvalidInput, Message: "Поддерживаемая валюта: RUB"}
 	}
-	return nil
+	return validateNotes(input.Notes)
 }
 
 func validAmount(amount int64) bool {

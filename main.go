@@ -49,7 +49,13 @@ func run() error {
 	// Собираем слои: PostgreSQL, правила приложения, HTTP и фоновую задачу.
 	store := postgres.New(db)
 	svc := service.New(store, cfg.Location)
-	api := httpapi.New(svc, cfg.SecureCookies)
+	handler := httpapi.New(svc, cfg.SecureCookies).Routes()
+	if cfg.WebDir != "" {
+		handler, err = httpapi.WithWebApp(handler, cfg.WebDir)
+		if err != nil {
+			return err
+		}
+	}
 	sender := mailer.SMTP{
 		Address:  cfg.SMTPAddress,
 		Host:     cfg.SMTPHost,
@@ -60,7 +66,7 @@ func run() error {
 	worker := service.NewReminderWorker(store, cfg.Location, cfg.ReminderInterval, cfg.MailMode, sender)
 	server := &http.Server{
 		Addr:              cfg.Address,
-		Handler:           api.Routes(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      20 * time.Second,

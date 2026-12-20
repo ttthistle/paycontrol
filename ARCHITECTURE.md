@@ -1,6 +1,6 @@
 # Архитектура PayControl
 
-PayControl состоит из одного приложения на Go и базы PostgreSQL. Внутри приложения HTTP-обработчики принимают запросы, сервис проверяет правила, а слой `postgres` работает с базой. Планировщик напоминаний использует тот же слой хранения.
+Интерфейс PayControl работает в браузере и обращается к Go API. HTTP-обработчики принимают запросы, сервис проверяет правила, а слой `postgres` работает с базой. Планировщик напоминаний использует тот же слой хранения.
 
 ```mermaid
 flowchart LR
@@ -10,12 +10,14 @@ flowchart LR
         Worker[Планировщик напоминаний] --> Store
         Worker --> Mailer[Отправка писем]
     end
-    Client[Клиент API] -->|HTTP и cookie| API
+    Browser[Интерфейс React] -->|HTTP и cookie| API
     Store -->|SQL| DB[(PostgreSQL)]
     Mailer -->|Режим smtp| Mail[Почтовый сервер]
 ```
 
-В [`main.go`](main.go) создаются подключение к базе, сервис, HTTP-сервер и планировщик.
+В [`main.go`](main.go) создаются подключение к базе, сервис, HTTP-сервер и планировщик. Если задана папка `WEB_DIR`, Go также отдаёт собранный интерфейс.
+
+Во [фронтенде](frontend/README.md) страницы и формы сгруппированы по разделам. Общие компоненты таблиц и форм хранятся в `components`, а запросы к API и форматирование данных — в `shared`.
 
 ## Схема базы
 
@@ -31,6 +33,7 @@ erDiagram
         bigint id PK
         text email UK
         text password_hash
+        text display_name
         boolean reminders_enabled
         timestamptz created_at
     }
@@ -44,6 +47,9 @@ erDiagram
         bigint user_id FK
         text name
         text contacts
+        text phone
+        text email
+        text notes
         timestamptz archived_at
     }
     OBLIGATIONS {
@@ -51,6 +57,7 @@ erDiagram
         bigint user_id FK
         bigint client_id FK
         text title
+        text notes
         bigint amount_minor
         date due_date
         text currency

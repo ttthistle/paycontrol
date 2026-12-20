@@ -23,7 +23,7 @@ func (s *Service) CreatePayment(ctx context.Context, userID, id int64, key strin
 	paidAt := time.Now().UTC()
 	if input.PaidAt != nil {
 		paidAt = input.PaidAt.UTC()
-		if paidAt.Year() < 1 || paidAt.Year() > 9999 {
+		if !validPaymentDate(paidAt) {
 			return model.Payment{}, false, &Error{Kind: InvalidInput, Message: "Неверная дата поступления"}
 		}
 	}
@@ -63,6 +63,51 @@ func (s *Service) CreatePayment(ctx context.Context, userID, id int64, key strin
 		return err
 	})
 	return item, replayed, err
+}
+
+func (s *Service) UpdatePayment(ctx context.Context, userID, id, paymentID int64, input model.PaymentUpdate) (model.Payment, error) {
+	if input.AmountMinor == nil && input.PaidAt == nil {
+		return model.Payment{}, &Error{Kind: InvalidInput, Message: "Укажите сумму или дату поступления"}
+	}
+	if input.AmountMinor != nil && !validAmount(*input.AmountMinor) {
+		return model.Payment{}, &Error{Kind: InvalidInput, Message: amountError}
+	}
+	if input.PaidAt != nil && !validPaymentDate(input.PaidAt.UTC()) {
+		return model.Payment{}, &Error{Kind: InvalidInput, Message: "Неверная дата поступления"}
+	}
+
+	var item model.Payment
+	err := s.store.WithTx(ctx, func(tx *postgres.Store) error {
+		// Используем ту же блокировку заказа, что и при добавлении оплаты.
+		current, err := tx.LockObligation(ctx, userID, id)
+		if err != nil {
+			return missing(err, obligationMissing)
+		}
+		if current.Archived {
+			return &Error{Kind: Conflict, Message: obligationArchived}
+		}
+		item, err = tx.GetPayment(ctx, id, paymentID)
+		if err != nil {
+			return missing(err, "Оплата не найдена")
+		}
+		if input.AmountMinor != nil {
+			otherPayments := current.PaidMinor - item.AmountMinor
+			if *input.AmountMinor > current.AmountMinor-otherPayments {
+				return &Error{Kind: Conflict, Message: "Общая сумма оплат превышает сумму заказа"}
+			}
+			item.AmountMinor = *input.AmountMinor
+		}
+		if input.PaidAt != nil {
+			item.PaidAt = input.PaidAt.UTC().Truncate(time.Microsecond)
+		}
+		item, err = tx.UpdatePayment(ctx, item)
+		return err
+	})
+	return item, err
+}
+
+func validPaymentDate(paidAt time.Time) bool {
+	return paidAt.Year() >= 1 && paidAt.Year() <= 9999
 }
 
 func validPaymentKey(key string) bool {

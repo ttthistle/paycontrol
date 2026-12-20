@@ -5,6 +5,7 @@ import "time"
 type User struct {
 	ID               int64  `json:"id"`
 	Email            string `json:"email"`
+	DisplayName      string `json:"display_name"`
 	RemindersEnabled bool   `json:"reminders_enabled"`
 }
 
@@ -12,12 +13,18 @@ type Client struct {
 	ID         int64      `json:"id"`
 	Name       string     `json:"name"`
 	Contacts   string     `json:"contacts"`
+	Phone      string     `json:"phone"`
+	Email      string     `json:"email"`
+	Notes      string     `json:"notes"`
 	ArchivedAt *time.Time `json:"archived_at"`
 }
 
 type ClientInput struct {
 	Name     *string `json:"name"`
 	Contacts *string `json:"contacts"`
+	Phone    *string `json:"phone"`
+	Email    *string `json:"email"`
+	Notes    *string `json:"notes"`
 	Archived *bool   `json:"archived"`
 }
 
@@ -26,6 +33,7 @@ type Obligation struct {
 	ClientID     int64      `json:"client_id"`
 	ClientName   string     `json:"client_name"`
 	Title        string     `json:"title"`
+	Notes        string     `json:"notes"`
 	AmountMinor  int64      `json:"amount_minor"`
 	PaidMinor    int64      `json:"paid_minor"`
 	BalanceMinor int64      `json:"balance_minor"`
@@ -38,6 +46,7 @@ type Obligation struct {
 type ObligationInput struct {
 	ClientID    *int64  `json:"client_id"`
 	Title       *string `json:"title"`
+	Notes       *string `json:"notes"`
 	AmountMinor *int64  `json:"amount_minor"`
 	DueDate     *string `json:"due_date"`
 	Currency    *string `json:"currency"`
@@ -59,6 +68,11 @@ type Payment struct {
 
 type PaymentInput struct {
 	AmountMinor int64      `json:"amount_minor"`
+	PaidAt      *time.Time `json:"paid_at"`
+}
+
+type PaymentUpdate struct {
+	AmountMinor *int64     `json:"amount_minor"`
 	PaidAt      *time.Time `json:"paid_at"`
 }
 

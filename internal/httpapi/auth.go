@@ -9,8 +9,9 @@ import (
 )
 
 type credentials struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Email                string  `json:"email"`
+	Password             string  `json:"password"`
+	PasswordConfirmation *string `json:"password_confirmation"`
 }
 
 func (a *Handler) readCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
@@ -31,6 +32,11 @@ func (a *Handler) readCredentials(w http.ResponseWriter, r *http.Request) (crede
 func (a *Handler) register(w http.ResponseWriter, r *http.Request) {
 	input, ok := a.readCredentials(w, r)
 	if !ok {
+		return
+	}
+	// Старые клиенты API могут передать только почту и пароль.
+	if input.PasswordConfirmation != nil && *input.PasswordConfirmation != input.Password {
+		fail(w, http.StatusBadRequest, "Пароли не совпадают")
 		return
 	}
 	account, session, err := a.service.Register(r.Context(), input.Email, input.Password, a.sessionToken(r))
@@ -106,11 +112,12 @@ func (a *Handler) me(w http.ResponseWriter, r *http.Request, account model.User)
 
 func (a *Handler) updateMe(w http.ResponseWriter, r *http.Request, account model.User) {
 	var input struct {
-		RemindersEnabled *bool `json:"reminders_enabled"`
+		RemindersEnabled *bool   `json:"reminders_enabled"`
+		DisplayName      *string `json:"display_name"`
 	}
 	if !readJSON(w, r, &input) {
 		return
 	}
-	updated, err := a.service.UpdateReminderSettings(r.Context(), account, input.RemindersEnabled)
+	updated, err := a.service.UpdateProfile(r.Context(), account.ID, input.DisplayName, input.RemindersEnabled)
 	respond(w, http.StatusOK, updated, err)
 }

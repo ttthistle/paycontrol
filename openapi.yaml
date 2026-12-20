@@ -85,7 +85,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateProfile
-      summary: Включить или выключить напоминания
+      summary: Изменить имя или настройки напоминаний
       parameters:
         - $ref: '#/components/parameters/Csrf'
       requestBody:
@@ -95,8 +95,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [reminders_enabled]
+              minProperties: 1
               properties:
+                display_name: { type: string, maxLength: 120 }
                 reminders_enabled: { type: boolean }
       responses:
         '200': { $ref: '#/components/responses/User' }
@@ -132,6 +133,9 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 120 }
                 contacts: { type: string, maxLength: 500 }
+                phone: { type: string, maxLength: 50 }
+                email: { type: string, maxLength: 254 }
+                notes: { type: string, maxLength: 2000 }
       responses:
         '201': { $ref: '#/components/responses/Client' }
         default: { $ref: '#/components/responses/Error' }
@@ -147,7 +151,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateClient
-      summary: Изменить или архивировать клиента
+      summary: Изменить, архивировать или восстановить клиента
       parameters:
         - $ref: '#/components/parameters/Csrf'
       requestBody:
@@ -161,10 +165,23 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 120 }
                 contacts: { type: string, maxLength: 500 }
+                phone: { type: string, maxLength: 50 }
+                email: { type: string, maxLength: 254 }
+                notes: { type: string, maxLength: 2000 }
                 archived: { type: boolean, description: 'true архивирует клиента, false возвращает его в активные' }
       responses:
         '200': { $ref: '#/components/responses/Client' }
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteClient
+      summary: Удалить клиента без заказов
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Клиент удалён }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /api/obligations:
     get:
@@ -241,6 +258,30 @@ paths:
         '204': { description: Обязательство стало архивным или уже было в архиве }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /api/obligations/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: restoreObligation
+      summary: Вернуть заказ из архива
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Заказ активен }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/obligations/{id}/permanent:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    delete:
+      operationId: deleteObligation
+      summary: Удалить заказ вместе с его оплатами и напоминаниями
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204': { description: Заказ удалён }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /api/obligations/{id}/payments:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -281,6 +322,34 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Payment' }
         '201': { $ref: '#/components/responses/Payment' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /api/obligations/{id}/payments/{payment_id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - name: payment_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+    patch:
+      operationId: updatePayment
+      summary: Исправить сумму или дату поступления
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                amount_minor: { $ref: '#/components/schemas/Amount' }
+                paid_at: { type: string, format: date-time }
+      responses:
+        '200': { $ref: '#/components/responses/Payment' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -342,6 +411,7 @@ components:
             properties:
               email: { type: string, format: email, maxLength: 254 }
               password: { type: string, format: password, minLength: 8, description: Не больше 72 байт в UTF-8 }
+              password_confirmation: { type: string, format: password, description: При регистрации должно совпадать с password }
   responses:
     Error:
       description: Запрос отклонён или не обработан. Причина указана в поле error.
@@ -387,18 +457,22 @@ components:
     ObligationStatus: { type: string, enum: [paid, expected, overdue] }
     User:
       type: object
-      required: [id, email, reminders_enabled]
+      required: [id, email, display_name, reminders_enabled]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         email: { type: string, format: email }
+        display_name: { type: string, maxLength: 120 }
         reminders_enabled: { type: boolean }
     Client:
       type: object
-      required: [id, name, contacts, archived_at]
+      required: [id, name, contacts, phone, email, notes, archived_at]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         name: { type: string }
         contacts: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        notes: { type: string, maxLength: 2000 }
         archived_at: { type: string, format: date-time, nullable: true }
     ObligationInput:
       type: object
@@ -407,17 +481,19 @@ components:
       properties:
         client_id: { $ref: '#/components/schemas/Id' }
         title: { type: string, minLength: 1, maxLength: 160 }
+        notes: { type: string, maxLength: 2000 }
         amount_minor: { $ref: '#/components/schemas/Amount' }
         due_date: { type: string, format: date }
         currency: { $ref: '#/components/schemas/Currency' }
     Obligation:
       type: object
-      required: [id, client_id, client_name, title, amount_minor, paid_minor, balance_minor, due_date, currency, status, archived_at]
+      required: [id, client_id, client_name, title, notes, amount_minor, paid_minor, balance_minor, due_date, currency, status, archived_at]
       properties:
         id: { $ref: '#/components/schemas/Id' }
         client_id: { $ref: '#/components/schemas/Id' }
         client_name: { type: string }
         title: { type: string }
+        notes: { type: string, maxLength: 2000 }
         amount_minor: { $ref: '#/components/schemas/Amount' }
         paid_minor: { type: integer, format: int64, minimum: 0 }
         balance_minor: { type: integer, format: int64, minimum: 0 }

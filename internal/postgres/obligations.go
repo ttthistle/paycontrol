@@ -21,7 +21,7 @@ const obligationQuery = `WITH amounts AS (
 	FROM amounts
 ) `
 
-const obligationFields = `id, client_id, client_name, title, amount_minor, paid_minor, balance_minor, due_date, currency, status, archived_at`
+const obligationFields = `id, client_id, client_name, title, notes, amount_minor, paid_minor, balance_minor, due_date, currency, status, archived_at`
 
 const obligationFilter = `($3::bigint = 0 OR client_id = $3)
 	AND ($4::text = '' OR status = $4)
@@ -31,7 +31,7 @@ const obligationFilter = `($3::bigint = 0 OR client_id = $3)
 func scanObligation(row scanner) (model.Obligation, error) {
 	var item model.Obligation
 	var due time.Time
-	err := row.Scan(&item.ID, &item.ClientID, &item.ClientName, &item.Title, &item.AmountMinor, &item.PaidMinor,
+	err := row.Scan(&item.ID, &item.ClientID, &item.ClientName, &item.Title, &item.Notes, &item.AmountMinor, &item.PaidMinor,
 		&item.BalanceMinor, &due, &item.Currency, &item.Status, &item.ArchivedAt)
 	item.DueDate = due.Format(time.DateOnly)
 	return item, err
@@ -73,22 +73,31 @@ func (s *Store) Dashboard(ctx context.Context, userID int64, today string, f mod
 
 func (s *Store) InsertObligation(ctx context.Context, userID int64, input model.ObligationInput) (int64, error) {
 	var id int64
-	err := s.queries.QueryRowContext(ctx, `INSERT INTO obligations (user_id, client_id, title, amount_minor, due_date)
-		VALUES ($1, $2, $3, $4, $5::text::date) RETURNING id`, userID, input.ClientID, input.Title, input.AmountMinor, input.DueDate).Scan(&id)
+	err := s.queries.QueryRowContext(ctx, `INSERT INTO obligations (user_id, client_id, title, amount_minor, due_date, notes)
+		VALUES ($1, $2, $3, $4, $5::text::date, COALESCE($6, '')) RETURNING id`,
+		userID, input.ClientID, input.Title, input.AmountMinor, input.DueDate, input.Notes).Scan(&id)
 	return id, err
 }
 
 func (s *Store) UpdateObligation(ctx context.Context, userID, id int64, input model.ObligationInput) error {
 	_, err := s.queries.ExecContext(ctx, `UPDATE obligations SET client_id = COALESCE($3, client_id), title = COALESCE($4, title),
-		amount_minor = COALESCE($5, amount_minor), due_date = COALESCE($6::text::date, due_date)
-		WHERE user_id = $1 AND id = $2`, userID, id, input.ClientID, input.Title, input.AmountMinor, input.DueDate)
+		amount_minor = COALESCE($5, amount_minor), due_date = COALESCE($6::text::date, due_date), notes = COALESCE($7, notes)
+		WHERE user_id = $1 AND id = $2`, userID, id, input.ClientID, input.Title, input.AmountMinor, input.DueDate, input.Notes)
 	return err
 }
 
-func (s *Store) ArchiveObligation(ctx context.Context, userID, id int64) error {
+func (s *Store) SetObligationArchived(ctx context.Context, userID, id int64, archived bool) error {
 	var savedID int64
-	return s.queries.QueryRowContext(ctx, `UPDATE obligations SET archived_at = COALESCE(archived_at, now()) WHERE user_id = $1 AND id = $2 RETURNING id`,
-		userID, id).Scan(&savedID)
+	// Архив меняет только отметку заказа. Оплаты остаются привязанными к нему.
+	return s.queries.QueryRowContext(ctx, `UPDATE obligations
+		SET archived_at = CASE WHEN $3::boolean THEN COALESCE(archived_at, now()) ELSE NULL END
+		WHERE user_id = $1 AND id = $2 RETURNING id`, userID, id, archived).Scan(&savedID)
+}
+
+func (s *Store) DeleteObligation(ctx context.Context, userID, id int64) error {
+	var deletedID int64
+	return s.queries.QueryRowContext(ctx, `DELETE FROM obligations
+		WHERE user_id = $1 AND id = $2 RETURNING id`, userID, id).Scan(&deletedID)
 }
 
 type LockedObligation struct {

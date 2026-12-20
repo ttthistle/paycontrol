@@ -66,11 +66,31 @@ func (a *Handler) updateObligation(w http.ResponseWriter, r *http.Request, accou
 }
 
 func (a *Handler) archiveObligation(w http.ResponseWriter, r *http.Request, account model.User) {
+	a.setObligationArchived(w, r, account, true)
+}
+
+func (a *Handler) restoreObligation(w http.ResponseWriter, r *http.Request, account model.User) {
+	a.setObligationArchived(w, r, account, false)
+}
+
+func (a *Handler) deleteObligation(w http.ResponseWriter, r *http.Request, account model.User) {
 	id, ok := readID(w, r)
 	if !ok {
 		return
 	}
-	if err := a.service.ArchiveObligation(r.Context(), account.ID, id); err != nil {
+	if err := a.service.DeleteObligation(r.Context(), account.ID, id); err != nil {
+		respondError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *Handler) setObligationArchived(w http.ResponseWriter, r *http.Request, account model.User, archived bool) {
+	id, ok := readID(w, r)
+	if !ok {
+		return
+	}
+	if err := a.service.SetObligationArchived(r.Context(), account.ID, id, archived); err != nil {
 		respondError(w, err)
 		return
 	}

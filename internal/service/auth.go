@@ -38,7 +38,7 @@ func (s *Service) Register(ctx context.Context, email, password, oldToken string
 		var saveErr error
 		account, saveErr = tx.InsertUser(ctx, email, string(hash))
 		if errors.Is(saveErr, postgres.ErrEmailTaken) {
-			return &Error{Kind: Conflict, Message: "Этот email уже зарегистрирован"}
+			return &Error{Kind: Conflict, Message: "Этот email уже зарегистрирован. Войдите с существующим паролем"}
 		}
 		if saveErr != nil {
 			return saveErr
@@ -131,11 +131,16 @@ func (s *Service) SessionUser(ctx context.Context, token string) (model.User, er
 	return account, err
 }
 
-func (s *Service) UpdateReminderSettings(ctx context.Context, account model.User, enabled *bool) (model.User, error) {
-	if enabled == nil {
-		return account, &Error{Kind: InvalidInput, Message: "Укажите reminders_enabled"}
+func (s *Service) UpdateProfile(ctx context.Context, userID int64, displayName *string, enabled *bool) (model.User, error) {
+	if displayName == nil && enabled == nil {
+		return model.User{}, &Error{Kind: InvalidInput, Message: "Укажите имя или настройку напоминаний"}
 	}
-	saved, err := s.store.UpdateReminderSettings(ctx, account.ID, *enabled)
-	account.RemindersEnabled = saved
-	return account, err
+	if displayName != nil {
+		name := strings.TrimSpace(*displayName)
+		if !validText(name, 0, 120) {
+			return model.User{}, &Error{Kind: InvalidInput, Message: "Укажите имя длиной до 120 символов"}
+		}
+		displayName = &name
+	}
+	return s.store.UpdateProfile(ctx, userID, displayName, enabled)
 }

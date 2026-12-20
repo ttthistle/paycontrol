@@ -14,6 +14,7 @@ import (
 type Config struct {
 	Address          string
 	DatabaseURL      string
+	WebDir           string
 	Location         *time.Location
 	SecureCookies    bool
 	MailMode         string
@@ -30,6 +31,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		Address:     envOr("APP_ADDR", "127.0.0.1:8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
+		WebDir:      os.Getenv("WEB_DIR"),
 		MailMode:    envOr("MAIL_MODE", "log"),
 	}
 	if cfg.DatabaseURL == "" {
